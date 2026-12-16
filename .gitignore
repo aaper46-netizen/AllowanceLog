@@ -1,0 +1,28 @@
+# 비밀 값(API 키 등)
+.env
+.env.*
+
+# Playwright MCP 작업 파일
+.playwright-mcp/
+
+# 로컬 SQLite DB
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# 가상환경
+.venv/
+venv/
+env/
+
+# 세션 내보내기 파일 (Claude Code /export)
+[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-*.txt
+claude code 대화내용*.txt
+session-exports/
+
+# Python 캐시
+__pycache__/
+*.pyc

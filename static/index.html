@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>용돈 기록장</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main>
+    <h1>용돈 기록장</h1>
+
+    <section class="card">
+      <h2>지출 기록</h2>
+      <form id="expense-form" novalidate>
+        <label>
+          날짜
+          <input type="date" id="date" name="date" required>
+        </label>
+        <label>
+          분류
+          <select id="category" name="category">
+            <option value="식비">식비</option>
+            <option value="교통">교통</option>
+            <option value="문화">문화</option>
+            <option value="쇼핑">쇼핑</option>
+            <option value="기타">기타</option>
+          </select>
+        </label>
+        <label>
+          금액(원)
+          <input type="number" id="amount" name="amount" min="1" step="1" inputmode="numeric" placeholder="예: 12000">
+        </label>
+        <button type="submit" id="save-btn">저장</button>
+      </form>
+      <p id="message" class="message" role="alert" aria-live="polite"></p>
+    </section>
+
+    <section class="card">
+      <div class="list-header">
+        <h2>지출 목록</h2>
+        <p class="total">합계 <strong id="total">0원</strong></p>
+      </div>
+      <p id="empty" class="empty">아직 기록된 지출이 없습니다.</p>
+      <table id="expense-table" hidden>
+        <thead>
+          <tr><th>날짜</th><th>분류</th><th class="num">금액</th></tr>
+        </thead>
+        <tbody id="expense-list"></tbody>
+      </table>
+    </section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>
