@@ -1,10 +1,12 @@
-"""용돈 기록장 - 1단계(기록·조회) 서버.
+"""용돈 기록장 서버 - 1단계(기록·조회) + 2단계(예시 AI 응답).
 
 표준 라이브러리만 사용한다: http.server + sqlite3.
 실행: python server.py  →  http://127.0.0.1:8000
+테스트용으로 다른 DB·포트를 쓰려면 환경변수 ALLOWANCE_DB, PORT를 지정한다.
 """
 
 import json
+import os
 import re
 import sqlite3
 from datetime import datetime
@@ -14,10 +16,10 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
-DB_PATH = BASE_DIR / "allowance.db"
+DB_PATH = Path(os.environ.get("ALLOWANCE_DB") or BASE_DIR / "allowance.db")
 
 HOST = "127.0.0.1"
-PORT = 8000
+PORT = int(os.environ.get("PORT") or 8000)
 
 CATEGORIES = ("식비", "교통", "문화", "쇼핑", "기타")
 MAX_AMOUNT = 1_000_000_000  # SQLite 정수 범위를 넘는 값으로 서버가 멈추지 않도록 막는 상한
@@ -103,6 +105,50 @@ def insert_expense(expense):
         )
 
 
+def spending_stats():
+    """분류별 합계·건수와 전체 합계·건수. 지출이 없으면 None."""
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT category, SUM(amount) AS total, COUNT(*) AS cnt FROM expenses "
+            "GROUP BY category ORDER BY total DESC, cnt DESC"
+        ).fetchall()
+    if not rows:
+        return None
+    by_category = [{"category": r["category"], "total": r["total"], "count": r["cnt"]} for r in rows]
+    return {
+        "total": sum(c["total"] for c in by_category),
+        "count": sum(c["count"] for c in by_category),
+        "by_category": by_category,
+    }
+
+
+EXAMPLE_TIPS = {
+    "식비": "배달·외식 횟수를 일주일에 한 번만 줄여 보세요.",
+    "교통": "가까운 거리는 걷거나 자전거를 타서 교통비를 아껴 보세요.",
+    "문화": "즐거움은 지키되, 이번 달 문화비 상한을 미리 정해 두세요.",
+    "쇼핑": "사고 싶은 물건은 장바구니에 넣고 하루 뒤에 다시 결정해 보세요.",
+    "기타": "'기타' 지출이 무엇이었는지 메모를 남겨 새는 돈을 찾아보세요.",
+}
+
+
+def example_advice(stats):
+    """2단계용 예시 응답: 실제 AI 없이 저장된 지출 통계로 문장을 만든다."""
+    top = stats["by_category"][0]
+    share = round(top["total"] * 100 / stats["total"])
+    average = round(stats["total"] / stats["count"])
+    summary = (
+        f"지금까지 {stats['count']}건, 총 {stats['total']:,}원을 썼어요. "
+        f"가장 많이 쓴 분류는 {top['category']}로 {top['total']:,}원, 전체의 {share}%예요. "
+        f"한 번에 평균 {average:,}원을 썼어요."
+    )
+    return {
+        "source": "example",
+        "label": "예시 응답",
+        "summary": summary,
+        "advice": EXAMPLE_TIPS[top["category"]],
+    }
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(STATIC_DIR), **kwargs)
@@ -133,7 +179,16 @@ class Handler(SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_POST(self):
-        if self.path.split("?", 1)[0] != "/api/expenses":
+        path = self.path.split("?", 1)[0]
+        if path == "/api/advice":
+            stats = spending_stats()
+            if stats is None:
+                # 지출이 없으면 AI(3단계에서는 유료 한도)를 쓰지 않고 바로 안내한다.
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": "지출을 먼저 기록하세요."})
+                return
+            self.send_json(HTTPStatus.OK, example_advice(stats))
+            return
+        if path != "/api/expenses":
             self.send_json(HTTPStatus.NOT_FOUND, {"error": "없는 경로입니다."})
             return
 

@@ -96,5 +96,35 @@ form.addEventListener("submit", async (e) => {
   }
 });
 
+const adviceBtn = document.getElementById("advice-btn");
+const adviceMessage = document.getElementById("advice-message");
+const adviceResult = document.getElementById("advice-result");
+
+adviceBtn.addEventListener("click", async () => {
+  adviceBtn.disabled = true;
+  adviceResult.hidden = true;
+  adviceMessage.textContent = "분석 중입니다…";
+  adviceMessage.className = "message";
+  try {
+    const res = await fetch("/api/advice", { method: "POST" });
+    const data = await res.json();
+    if (!res.ok) {
+      adviceMessage.textContent = data.error || "분석하지 못했습니다.";
+      adviceMessage.className = "message error";
+      return;
+    }
+    document.getElementById("advice-label").textContent = data.label;
+    document.getElementById("advice-summary").textContent = data.summary;
+    document.getElementById("advice-tip").textContent = data.advice;
+    adviceMessage.textContent = "";
+    adviceResult.hidden = false;
+  } catch {
+    adviceMessage.textContent = "분석하지 못했습니다. 서버가 켜져 있는지 확인하세요.";
+    adviceMessage.className = "message error";
+  } finally {
+    adviceBtn.disabled = false;
+  }
+});
+
 dateInput.value = todayLocal();
 loadExpenses();

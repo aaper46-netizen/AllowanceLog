@@ -19,12 +19,15 @@ python server.py          # http://127.0.0.1:8000, 종료는 Ctrl+C
 - 사용자 환경은 Windows + PowerShell이다. cmd 문법(`cd /d`, `%VAR%`)이 아니라 PowerShell 문법(`$env:VAR`)으로 안내한다.
 - 서버는 끝나지 않는 프로세스이므로 확인용으로 실행할 때는 백그라운드로 띄운다.
 - 데이터를 초기화하려면 서버를 끄고 `allowance.db`를 지운다(시작 시 `init_db()`가 테이블을 다시 만든다).
+- 확인용 실행은 사용자의 `allowance.db`를 건드리지 않도록 환경변수로 DB와 포트를 분리한다: `ALLOWANCE_DB=<스크래치 경로>/test.db PORT=8765 python server.py`.
+- Git Bash의 `curl -d '...'`에 한글을 직접 넣으면 UTF-8로 전송되지 않아 400이 난다. API 확인은 Python `urllib` 스크립트나 UTF-8 파일(`--data-binary @file`)로 한다.
 
 ## 구조
 
 - `server.py` 하나가 정적 파일 서빙과 JSON API를 모두 맡는다(`SimpleHTTPRequestHandler` 하위 클래스, `static/`이 문서 루트).
   - `GET /api/expenses` → `{"items": [...], "total": n}`. 정렬은 `spent_on DESC, id DESC`.
   - `POST /api/expenses` → 저장 후 **갱신된 전체 목록과 합계**를 201로 돌려준다(화면은 이 응답으로 바로 다시 그린다). 검증 실패는 400 `{"error": "<한국어 안내 문구>"}`.
+  - `POST /api/advice` → `{"source", "label", "summary", "advice"}`. 지출이 0건이면 AI를 부르지 않고 400 `{"error": "지출을 먼저 기록하세요."}`. 2단계에서는 `example_advice()`가 `spending_stats()`(분류별 합계)로 문장을 만들고 `label`은 '예시 응답'이다. 3단계에서는 이 함수 자리에 OpenRouter 호출을 넣고, 응답 모양은 유지한 채 `label`에 실제 모델 이름을 넣는다.
 - 검증은 화면(`static/app.js`의 `validate()`)과 서버(`validate_expense()`) 양쪽에 있다. 서버 쪽이 기준이며, 규칙을 바꿀 때는 두 곳을 함께 맞춘다.
   - 날짜: `YYYY-MM-DD` 정규식 + `strptime`. `date.fromisoformat`은 3.11+에서 ISO 주 날짜(`2026-W50-1`) 등을 받아들이므로 쓰지 않는다.
   - 금액: JSON 정수만 허용(`bool`, 실수, 문자열 거부), 1 이상, `MAX_AMOUNT`(10억) 이하.
@@ -37,7 +40,7 @@ python server.py          # http://127.0.0.1:8000, 종료는 Ctrl+C
 앞 단계의 완료 기준을 **사용자가 화면에서 직접 확인한 뒤에만** 다음 단계로 넘어간다. 각 단계를 구현한 뒤에는 실행 명령, 가상 입력 예시, 확인할 화면을 알려주고 멈춘다.
 
 1. **기록·조회** (구현됨): 12,000원 + 3,500원 저장 → 2건, 합계 15,500원 / 빈 금액·0원 → 안내 문구, 목록 변화 없음 / 서버를 재시작하고 새로고침해도 데이터 유지.
-2. **가짜 AI 응답**: AI 버튼 → 요약(2~3문장)과 한 줄 조언을 '예시 응답' 표시와 함께 보여줌 / 지출 0건이면 '지출을 먼저 기록하세요'.
+2. **가짜 AI 응답** (구현됨, 사용자 확인 대기): AI 버튼 → 요약(2~3문장)과 한 줄 조언을 '예시 응답' 표시와 함께 보여줌 / 지출 0건이면 '지출을 먼저 기록하세요'.
 3. **OpenRouter 무료 모델 연동**: '예시 응답' 대신 실제 모델 이름 표시 / 식비가 가장 많으면 요약에 식비 언급 / API 키가 틀리면 오류 안내만 뜨고 기록·조회는 계속 작동.
 
 AI 관련 제약:

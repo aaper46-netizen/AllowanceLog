@@ -49,6 +49,21 @@
         <tbody id="expense-list"></tbody>
       </table>
     </section>
+
+    <section class="card">
+      <div class="list-header">
+        <h2>AI 소비 분석</h2>
+        <button type="button" id="advice-btn">AI 소비 분석</button>
+      </div>
+      <p id="advice-message" class="message" role="alert" aria-live="polite"></p>
+      <div id="advice-result" class="advice" hidden>
+        <span id="advice-label" class="badge"></span>
+        <h3>소비 습관 요약</h3>
+        <p id="advice-summary"></p>
+        <h3>한 줄 조언</h3>
+        <p id="advice-tip" class="tip"></p>
+      </div>
+    </section>
   </main>
   <script src="/app.js"></script>
 </body>

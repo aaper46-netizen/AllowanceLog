@@ -75,6 +75,20 @@ th, td { padding: 8px 6px; border-bottom: 1px solid #eaeef2; text-align: left; }
 th { font-size: 0.85rem; color: #57606a; font-weight: 600; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 
+.advice { margin-top: 8px; }
+.advice h3 { font-size: 0.85rem; color: #57606a; margin: 12px 0 4px; }
+.advice p { margin: 0; line-height: 1.6; }
+.advice .tip { font-weight: 600; }
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fff4e5;
+  color: #9a5b00;
+  border: 1px solid #f5c98b;
+  font-size: 0.8rem;
+}
+
 @media (max-width: 560px) {
   form { grid-template-columns: 1fr 1fr; }
   form button { grid-column: span 2; }
