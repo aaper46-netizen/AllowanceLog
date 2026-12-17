@@ -103,7 +103,7 @@ const adviceResult = document.getElementById("advice-result");
 adviceBtn.addEventListener("click", async () => {
   adviceBtn.disabled = true;
   adviceResult.hidden = true;
-  adviceMessage.textContent = "분석 중입니다…";
+  adviceMessage.textContent = "분석 중입니다… (AI 응답은 최대 1분 걸릴 수 있습니다)";
   adviceMessage.className = "message";
   try {
     const res = await fetch("/api/advice", { method: "POST" });
@@ -113,7 +113,10 @@ adviceBtn.addEventListener("click", async () => {
       adviceMessage.className = "message error";
       return;
     }
-    document.getElementById("advice-label").textContent = data.label;
+    const label = document.getElementById("advice-label");
+    const isReal = data.source === "openrouter";
+    label.textContent = isReal ? `AI 응답 · 모델 ${data.model}` : data.label;
+    label.className = isReal ? "badge real" : "badge";
     document.getElementById("advice-summary").textContent = data.summary;
     document.getElementById("advice-tip").textContent = data.advice;
     adviceMessage.textContent = "";

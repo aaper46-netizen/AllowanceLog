@@ -27,7 +27,15 @@ python server.py          # http://127.0.0.1:8000, 종료는 Ctrl+C
 - `server.py` 하나가 정적 파일 서빙과 JSON API를 모두 맡는다(`SimpleHTTPRequestHandler` 하위 클래스, `static/`이 문서 루트).
   - `GET /api/expenses` → `{"items": [...], "total": n}`. 정렬은 `spent_on DESC, id DESC`.
   - `POST /api/expenses` → 저장 후 **갱신된 전체 목록과 합계**를 201로 돌려준다(화면은 이 응답으로 바로 다시 그린다). 검증 실패는 400 `{"error": "<한국어 안내 문구>"}`.
-  - `POST /api/advice` → `{"source", "label", "summary", "advice"}`. 지출이 0건이면 AI를 부르지 않고 400 `{"error": "지출을 먼저 기록하세요."}`. 2단계에서는 `example_advice()`가 `spending_stats()`(분류별 합계)로 문장을 만들고 `label`은 '예시 응답'이다. 3단계에서는 이 함수 자리에 OpenRouter 호출을 넣고, 응답 모양은 유지한 채 `label`에 실제 모델 이름을 넣는다.
+  - `POST /api/advice` → `{"source", "label", "summary", "advice"}`(+ 실제 AI면 `model`). 지출이 0건이면 AI를 부르지 않고 400 `{"error": "지출을 먼저 기록하세요."}`.
+    - `OPENROUTER_API_KEY`가 없으면 `example_advice()`(`source: "example"`, `label: "예시 응답"`).
+    - 키가 있으면 `openrouter_advice()`(`source: "openrouter"`, `model`은 응답의 모델 ID). 실패하면 `AIError` → 오류 JSON만 돌려주고 **예시 응답으로 바꿔치기하지 않는다**.
+- OpenRouter 연동(`server.py`):
+  - 키·모델은 서버 시작 시 `.env`(`load_env_file`, 이미 있는 환경변수가 우선)에서 읽는다. 키 값은 어디에도 출력하지 않는다.
+  - 모델은 `DEFAULT_MODEL`(2026-12-17 `/api/v1/models`에서 가격 0으로 확인한 `:free` ID) 또는 `OPENROUTER_MODEL`. `:free`로 끝나지 않으면 호출을 거부하고, 대체 모델 목록(`models`)은 보내지 않는다. 무료 모델 목록은 바뀌므로 400/404가 나면 목록을 다시 확인한다.
+  - 보내는 데이터는 `build_messages()`의 집계값(총액·건수·분류별 합계/건수/비율)뿐이다. 날짜나 개별 지출은 보내지 않는다.
+  - 한도: `reserve_ai_call()`이 호출 **전에** `ai_calls` 테이블에 기록하고(실패도 포함) UTC 하루 50회·최근 60초 20회를 넘으면 429로 막는다.
+- 테스트 전용 환경변수: `ALLOWANCE_DB`, `PORT`, `ALLOWANCE_ENV_FILE`(실제 `.env` 대신 쓸 경로), `OPENROUTER_API_URL`(가짜 OpenRouter 주소). 자동 테스트는 실제 `.env`를 읽지 않고 127.0.0.1의 가짜 서버만 부른다. 실제 OpenRouter 호출은 사용자가 요청할 때만 한다(실패도 하루 한도에 포함).
 - 검증은 화면(`static/app.js`의 `validate()`)과 서버(`validate_expense()`) 양쪽에 있다. 서버 쪽이 기준이며, 규칙을 바꿀 때는 두 곳을 함께 맞춘다.
   - 날짜: `YYYY-MM-DD` 정규식 + `strptime`. `date.fromisoformat`은 3.11+에서 ISO 주 날짜(`2026-W50-1`) 등을 받아들이므로 쓰지 않는다.
   - 금액: JSON 정수만 허용(`bool`, 실수, 문자열 거부), 1 이상, `MAX_AMOUNT`(10억) 이하.
@@ -40,8 +48,8 @@ python server.py          # http://127.0.0.1:8000, 종료는 Ctrl+C
 앞 단계의 완료 기준을 **사용자가 화면에서 직접 확인한 뒤에만** 다음 단계로 넘어간다. 각 단계를 구현한 뒤에는 실행 명령, 가상 입력 예시, 확인할 화면을 알려주고 멈춘다.
 
 1. **기록·조회** (구현됨): 12,000원 + 3,500원 저장 → 2건, 합계 15,500원 / 빈 금액·0원 → 안내 문구, 목록 변화 없음 / 서버를 재시작하고 새로고침해도 데이터 유지.
-2. **가짜 AI 응답** (구현됨, 사용자 확인 대기): AI 버튼 → 요약(2~3문장)과 한 줄 조언을 '예시 응답' 표시와 함께 보여줌 / 지출 0건이면 '지출을 먼저 기록하세요'.
-3. **OpenRouter 무료 모델 연동**: '예시 응답' 대신 실제 모델 이름 표시 / 식비가 가장 많으면 요약에 식비 언급 / API 키가 틀리면 오류 안내만 뜨고 기록·조회는 계속 작동.
+2. **가짜 AI 응답** (구현·확인됨): AI 버튼 → 요약(2~3문장)과 한 줄 조언을 '예시 응답' 표시와 함께 보여줌 / 지출 0건이면 '지출을 먼저 기록하세요'.
+3. **OpenRouter 무료 모델 연동** (구현됨, 실제 키 확인 대기): '예시 응답' 대신 실제 모델 이름 표시 / 식비가 가장 많으면 요약에 식비 언급 / API 키가 틀리면 오류 안내만 뜨고 기록·조회는 계속 작동.
 
 AI 관련 제약:
 - AI 호출은 Python 서버만 한다. API 키는 환경변수(`.env`)에 두고 화면 코드나 제출 파일에 넣지 않는다.

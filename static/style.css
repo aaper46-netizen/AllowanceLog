@@ -88,6 +88,11 @@ th { font-size: 0.85rem; color: #57606a; font-weight: 600; }
   border: 1px solid #f5c98b;
   font-size: 0.8rem;
 }
+.badge.real {
+  background: #e8f1ff;
+  color: #1d4ed8;
+  border-color: #a8c4f5;
+}
 
 @media (max-width: 560px) {
   form { grid-template-columns: 1fr 1fr; }
